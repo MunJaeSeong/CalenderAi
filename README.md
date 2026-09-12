@@ -21,3 +21,25 @@
 | **배포** | Railway / Render / AWS | FastAPI 서버 |
 | **App 배포** | Expo EAS | Android/iOS 빌드 및 배포 | 
 | **버전 관리** | Git + GitHub | 협업 및 코드 관리 |
+
+## 프로젝트 실행
+
+### FastAPI 백엔드
+
+```powershell
+cd backend
+py -m venv .venv
+.\.venv\Scripts\Activate.ps1
+pip install -r requirements.txt
+uvicorn app.main:app --reload
+```
+
+API 문서는 `http://127.0.0.1:8000/docs`에서 확인할 수 있습니다.
+
+### React Native + Expo 모바일 앱
+
+```powershell
+cd mobile
+npm install
+npm start
+```
