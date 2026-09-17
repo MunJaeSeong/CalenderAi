@@ -31,8 +31,11 @@ cd backend
 py -m venv .venv
 .\.venv\Scripts\Activate.ps1
 pip install -r requirements.txt
+copy .env.example .env
 uvicorn app.main:app --reload
 ```
+
+`backend/.env`에 Supabase `DATABASE_URL`, `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`를 넣어야 합니다. 자세한 내용은 `backend/README.md`를 참고하세요.
 
 API 문서는 `http://127.0.0.1:8000/docs`에서 확인할 수 있습니다.
 
