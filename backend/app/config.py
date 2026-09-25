@@ -21,6 +21,14 @@ class Settings(BaseSettings):
     supabase_url: str | None = None
     supabase_service_role_key: str | None = None
 
+    openai_api_key: str | None = None
+    openai_model: str = "gpt-4.1-mini"
+    openai_embedding_model: str = "text-embedding-3-small"
+    openai_transcribe_model: str = "gpt-4o-transcribe"
+    openai_tts_model: str = "gpt-4o-mini-tts"
+    openai_timeout_seconds: float = 30.0
+    openai_max_output_tokens: int = 1024
+
     @field_validator("database_url")
     @classmethod
     def normalize_database_url(cls, value: str) -> str:
@@ -36,6 +44,11 @@ class Settings(BaseSettings):
     def supabase_enabled(self) -> bool:
         """Supabase Auth 관리자 API를 호출할 수 있는 설정이 갖춰졌는지 여부."""
         return bool(self.supabase_url and self.supabase_service_role_key)
+
+    @property
+    def openai_enabled(self) -> bool:
+        """OpenAI API를 호출할 수 있는 설정이 갖춰졌는지 여부."""
+        return bool(self.openai_api_key)
 
 
 try:
