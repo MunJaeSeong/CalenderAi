@@ -18,7 +18,7 @@
         "monochromeImage": "./assets/android-icon-monochrome.png"
       },
       "predictiveBackGestureEnabled": false,
-      "package": "com.CalenderAI.android"
+      "package": "com.reki.CalenderAI"
     },
     "web": {
       "bundler": "metro",
