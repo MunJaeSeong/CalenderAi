@@ -12,6 +12,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { eventsInRange, eventsOnDay, formatTime, getRange, WEEKDAY_LABELS } from '@/lib/date';
 import { categoryColorOf } from '@/mocks/events';
+import { useSession } from '@/session/SessionProvider';
 import { UNCATEGORIZED_ID, useCalendar } from '@/store/calendar';
 import { colors } from '@/theme';
 import type { CalendarEvent } from '@/types';
@@ -19,7 +20,15 @@ import type { CalendarEvent } from '@/types';
 const MAX_WIDTH = 300;
 const DURATION = 220;
 
-const SETTINGS_ROWS = ['알림', '테마', '계정 관리', '로그아웃'] as const;
+/** 사이드 패널 설정이 여는 동작. 게스트와 로그인 계정이 계정 관리를 다르게 연다. */
+type SettingAction = 'none' | 'link' | 'account' | 'logout';
+
+type SettingItem = {
+  label: string;
+  action: SettingAction;
+  /** 게스트는 알림·테마를 누를 수 없다. */
+  disabled: boolean;
+};
 
 export function SidePanel() {
   const {
@@ -34,6 +43,20 @@ export function SidePanel() {
     goToToday,
     selectDate,
   } = useCalendar();
+  const { session, openLinkTab, openAccountTab, signOutToGuest } = useSession();
+  // 이메일 연동 전까지만 로그인 버튼을 보여주고, 그 버튼도 연동 화면으로 연결한다.
+  const isGuest = session?.kind !== 'email';
+  const settingItems: SettingItem[] = [
+    // 계정이 연동되기 전에는 알림과 테마를 열 수 없다.
+    { label: '알림', action: 'none', disabled: isGuest },
+    { label: '테마', action: 'none', disabled: isGuest },
+    // 게스트는 연동 화면, 로그인된 계정은 계정 관리 창을 연다.
+    { label: '계정 관리', action: isGuest ? 'link' : 'account', disabled: false },
+    { label: isGuest ? '로그인' : '로그아웃', action: isGuest ? 'link' : 'logout', disabled: false },
+  ];
+  const accountName = session?.kind === 'email' ? (session.name ?? '연동된 계정') : '게스트';
+  const accountDetail = session?.kind === 'email' ? session.email : '로그인하지 않음';
+  const avatarLabel = (session?.kind === 'email' ? (session.name ?? session.email) : 'G').slice(0, 1);
 
   const { width } = useWindowDimensions();
   const insets = useSafeAreaInsets();
@@ -81,6 +104,27 @@ export function SidePanel() {
   const handleJumpToToday = () => {
     goToToday();
     closePanel();
+  };
+
+  /** 게스트 연동, 로그인 계정 관리, 로그아웃을 버튼마다 나눈다. */
+  const handleSetting = (item: SettingItem) => {
+    if (item.disabled || item.action === 'none') {
+      return;
+    }
+
+    // 로그아웃은 창을 열지 않고 이 패널의 계정을 게스트로 되돌린다.
+    if (item.action === 'logout') {
+      void signOutToGuest();
+      return;
+    }
+
+    closePanel();
+    if (item.action === 'account') {
+      openAccountTab();
+      return;
+    }
+
+    openLinkTab();
   };
 
   return (
@@ -236,20 +280,43 @@ export function SidePanel() {
             <Text style={styles.sectionTitle}>계정 및 설정</Text>
             <View style={styles.accountRow}>
               <View style={styles.avatar}>
-                <Text style={styles.avatarText}>C</Text>
+                <Text style={styles.avatarText}>{avatarLabel}</Text>
               </View>
               <View style={styles.accountTextGroup}>
-                <Text style={styles.accountName}>게스트</Text>
-                <Text style={styles.accountEmail}>로그인하지 않음</Text>
+                <Text style={styles.accountName}>{accountName}</Text>
+                <Text style={styles.accountEmail}>{accountDetail}</Text>
               </View>
             </View>
 
             <View style={styles.settingsRow}>
-              {SETTINGS_ROWS.map((label) => (
-                <Pressable key={label} accessibilityRole="button" style={styles.settingsChip}>
-                  <Text style={styles.settingsChipLabel}>{label}</Text>
-                </Pressable>
-              ))}
+              {settingItems.map((item) => {
+                // 게스트의 로그인만 강조하고, 계정 관리와 함께 연동 화면으로 보낸다.
+                const isLogin = item.label === '로그인';
+                return (
+                  <Pressable
+                    key={item.label}
+                    accessibilityRole="button"
+                    accessibilityState={{ disabled: item.disabled }}
+                    disabled={item.disabled}
+                    onPress={() => handleSetting(item)}
+                    style={[
+                      styles.settingsChip,
+                      isLogin && styles.settingsChipLogin,
+                      item.disabled && styles.settingsChipDisabled,
+                    ]}
+                  >
+                    <Text
+                      style={[
+                        styles.settingsChipLabel,
+                        isLogin && styles.settingsChipLoginLabel,
+                        item.disabled && styles.settingsChipDisabledLabel,
+                      ]}
+                    >
+                      {item.label}
+                    </Text>
+                  </Pressable>
+                );
+              })}
             </View>
           </View>
         </ScrollView>
@@ -499,5 +566,21 @@ const styles = StyleSheet.create({
     color: colors.text,
     fontSize: 12,
     fontWeight: '600',
+  },
+  // 게스트일 때 알림·테마는 보이기만 하고 누르지 못한다.
+  settingsChipDisabled: {
+    backgroundColor: colors.background,
+    borderColor: colors.border,
+  },
+  settingsChipDisabledLabel: {
+    color: colors.muted,
+  },
+  // 게스트일 때 로그아웃 자리에 두는 로그인 버튼.
+  settingsChipLogin: {
+    backgroundColor: colors.accent,
+    borderColor: colors.accent,
+  },
+  settingsChipLoginLabel: {
+    color: colors.surface,
   },
 });
