@@ -20,7 +20,7 @@ export function isSameDay(a: Date, b: Date): boolean {
   );
 }
 
-/** 일요일이 주의 첫날. 목업 시드와 월간 그리드가 같은 기준을 쓴다. */
+/** 일요일이 주의 첫날. 월간 그리드와 주간 보기가 같은 기준을 쓴다. */
 export function startOfWeek(value: Date): Date {
   const day = startOfDay(value);
   return addDays(day, -day.getDay());

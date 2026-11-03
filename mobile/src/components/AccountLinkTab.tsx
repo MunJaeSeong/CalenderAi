@@ -1,6 +1,8 @@
 import { useState } from 'react';
 import {
+  Image,
   KeyboardAvoidingView,
+  Linking,
   Platform,
   Pressable,
   StyleSheet,
@@ -10,27 +12,90 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { CloseButton } from '@/components/CloseButton';
+import { googleLoginUrl } from '@/session/authApi';
 import { useSession } from '@/session/SessionProvider';
 import { colors } from '@/theme';
 
-/** 로컬 파트와 도메인이 있는 주소만 계정 연동으로 받는다. */
+/** 로컬 파트와 도메인이 있는 주소만 가입 이메일로 받는다. */
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
+/** Google 워드마크의 글자 색. 왼쪽부터 파랑, 빨강, 노랑, 파랑, 초록, 빨강. */
+const GOOGLE_LETTERS = [
+  { char: 'G', color: '#4285F4' },
+  { char: 'o', color: '#EA4335' },
+  { char: 'o', color: '#FBBC05' },
+  { char: 'g', color: '#4285F4' },
+  { char: 'l', color: '#34A853' },
+  { char: 'e', color: '#EA4335' },
+] as const;
+
+type SignupStep = 'choices' | 'email';
+
+/** Google 글자는 공식 색으로 두고, 뒤 문구는 앱 글자색으로 잇는다. */
+function GooglePhrase({ suffix }: { suffix: string }) {
+  return (
+    <Text style={styles.googleLabel}>
+      {GOOGLE_LETTERS.map((letter) => (
+        <Text key={`${letter.char}-${letter.color}`} style={{ color: letter.color }}>
+          {letter.char}
+        </Text>
+      ))}
+      <Text style={styles.googleRest}>{suffix}</Text>
+    </Text>
+  );
+}
+
 /**
- * 게스트의 로그인 버튼과 계정 관리 버튼이 여는 연동 화면.
- * 이메일을 저장하면 세션이 바뀌고, 사이드 패널의 계정 표시도 함께 바뀐다.
+ * 로그인 버튼이 여는 화면.
+ * 위에는 아이디 또는 이메일과 비밀번호, 가운데 구분선,
+ * 그 아래에는 회원가입 문구와 구글 로그인을 둔다.
  */
 export function AccountLinkTab() {
-  const { session, linkWithEmail, closeLinkTab } = useSession();
-  const linked = session?.kind === 'email' ? session : null;
-
-  const [name, setName] = useState(linked?.name ?? '');
-  const [email, setEmail] = useState(linked?.email ?? '');
+  const { closeLinkTab, signInWithId, signUpWithEmail } = useSession();
+  const [id, setId] = useState('');
+  const [password, setPassword] = useState('');
+  const [signupOpen, setSignupOpen] = useState(false);
+  const [signupStep, setSignupStep] = useState<SignupStep>('choices');
+  const [email, setEmail] = useState('');
+  const [signupPassword, setSignupPassword] = useState('');
+  const [signupPasswordAgain, setSignupPasswordAgain] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
 
-  /** 이메일 형식을 확인한 뒤 이 기기에 계정을 연동한다. */
-  const handleLink = async () => {
+  /** 입력값을 지우고 로그인 화면만 남긴다. */
+  const resetSignup = () => {
+    setSignupOpen(false);
+    setSignupStep('choices');
+    setEmail('');
+    setSignupPassword('');
+    setSignupPasswordAgain('');
+    setError(null);
+  };
+
+  /** 아이디 또는 이메일과 비밀번호로 로그인한다. */
+  const handleLogin = async () => {
+    if (pending) {
+      return;
+    }
+    if (id.trim().length === 0 || password.length === 0) {
+      setError('아이디 또는 이메일과 비밀번호를 입력해 주세요.');
+      return;
+    }
+
+    setError(null);
+    setPending(true);
+    try {
+      await signInWithId({ id, password });
+      closeLinkTab();
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : '로그인하지 못했습니다.');
+      setPending(false);
+    }
+  };
+
+  /** 이메일과 비밀번호로 계정을 만든 뒤 바로 로그인한다. */
+  const handleEmailSignup = async () => {
     if (pending) {
       return;
     }
@@ -40,97 +105,240 @@ export function AccountLinkTab() {
       setError('이메일 형식을 확인해 주세요.');
       return;
     }
+    if (signupPassword.length < 6) {
+      setError('비밀번호는 6자 이상이어야 합니다.');
+      return;
+    }
+    if (signupPassword !== signupPasswordAgain) {
+      setError('비밀번호 확인이 일치하지 않습니다.');
+      return;
+    }
 
     setError(null);
     setPending(true);
     try {
-      await linkWithEmail({ email: trimmedEmail, name });
-      // 연동이 끝나면 캘린더로 돌아가 바뀐 계정을 사이드 패널에서 보게 한다.
+      await signUpWithEmail({ email: trimmedEmail, password: signupPassword });
       closeLinkTab();
-    } catch {
-      setError('계정을 저장하지 못했습니다. 다시 시도해 주세요.');
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : '가입하지 못했습니다.');
       setPending(false);
     }
+  };
+
+  /** 구글 계정 선택 화면으로 넘긴다. */
+  const handleGoogle = () => {
+    const redirectTo =
+      Platform.OS === 'web' ? window.location.origin + window.location.pathname : 'http://localhost:8081';
+    const url = googleLoginUrl(redirectTo);
+    if (Platform.OS === 'web') {
+      window.location.assign(url);
+      return;
+    }
+    void Linking.openURL(url);
   };
 
   return (
     <View style={styles.overlay}>
       <SafeAreaView edges={['top', 'bottom']} style={styles.screen}>
-        <KeyboardAvoidingView
-          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-          style={styles.screen}
-        >
-          {/* 연동 탭 헤더. 닫기는 계정을 바꾸지 않고 캘린더로 돌아간다. */}
+        <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={styles.screen}>
           <View style={styles.header}>
             <View>
               <Text style={styles.kicker}>계정</Text>
-              <Text style={styles.title}>계정 연동</Text>
+              <Text style={styles.title}>로그인</Text>
             </View>
-            <Pressable
-              accessibilityLabel="연동 화면 닫기"
-              accessibilityRole="button"
-              onPress={closeLinkTab}
-              style={styles.closeButton}
-            >
-              <Text style={styles.closeLabel}>닫기</Text>
-            </Pressable>
+            <CloseButton accessibilityLabel="로그인 화면 닫기" onPress={closeLinkTab} />
           </View>
 
-          <View style={styles.body}>
-            <Text style={styles.bodyText}>
-              {linked
-                ? '연동된 이메일을 바꿀 수 있습니다. 바꾼 계정은 이 기기에 저장됩니다.'
-                : '이메일로 계정을 연동하면 이 기기에 저장되고, 게스트 대신 그 계정으로 앱을 사용합니다.'}
-            </Text>
+          <View style={styles.top}>
+            <View style={styles.form}>
+              <Text style={styles.formLabel}>아이디 또는 이메일</Text>
+              <TextInput
+                accessibilityLabel="아이디 또는 이메일"
+                autoCapitalize="none"
+                autoCorrect={false}
+                keyboardType="email-address"
+                onChangeText={(value) => {
+                  setId(value);
+                  setError(null);
+                }}
+                placeholder="아이디 또는 이메일"
+                placeholderTextColor={colors.muted}
+                style={styles.input}
+                value={id}
+              />
 
-            <Text style={styles.formLabel}>이름 (선택)</Text>
-            <TextInput
-              accessibilityLabel="이름"
-              autoComplete="name"
-              onChangeText={setName}
-              placeholder="표시 이름"
-              placeholderTextColor={colors.muted}
-              style={styles.input}
-              value={name}
-            />
+              <Text style={styles.formLabel}>비밀번호</Text>
+              <TextInput
+                accessibilityLabel="비밀번호"
+                autoCapitalize="none"
+                onChangeText={(value) => {
+                  setPassword(value);
+                  setError(null);
+                }}
+                onSubmitEditing={() => {
+                  void handleLogin();
+                }}
+                placeholder="비밀번호"
+                placeholderTextColor={colors.muted}
+                secureTextEntry
+                style={styles.input}
+                value={password}
+              />
 
-            <Text style={styles.formLabel}>이메일</Text>
-            <TextInput
-              accessibilityLabel="이메일"
-              autoCapitalize="none"
-              autoComplete="email"
-              autoCorrect={false}
-              keyboardType="email-address"
-              onChangeText={(value) => {
-                setEmail(value);
-                setError(null);
-              }}
-              onSubmitEditing={handleLink}
-              placeholder="name@example.com"
-              placeholderTextColor={colors.muted}
-              style={styles.input}
-              value={email}
-            />
+              {error !== null && !signupOpen ? <Text style={styles.error}>{error}</Text> : null}
 
-            {error !== null ? <Text style={styles.error}>{error}</Text> : null}
+              <Pressable
+                accessibilityRole="button"
+                disabled={pending}
+                onPress={() => {
+                  void handleLogin();
+                }}
+                style={({ pressed }) => [styles.primaryButton, pressed && styles.pressed]}
+              >
+                <Text style={styles.primaryLabel}>{pending && !signupOpen ? '로그인 중' : '로그인'}</Text>
+              </Pressable>
+            </View>
+          </View>
 
+          <View style={styles.rule} />
+
+          <View style={styles.bottom}>
+            <Pressable accessibilityRole="button" onPress={() => setSignupOpen(true)}>
+              <Text style={styles.signupHint}>가입하지 않으셨나요?</Text>
+            </Pressable>
             <Pressable
+              accessibilityLabel="Google로 로그인"
               accessibilityRole="button"
-              disabled={pending}
-              onPress={handleLink}
-              style={({ pressed }) => [styles.primaryButton, pressed && styles.pressed]}
+              onPress={handleGoogle}
+              style={({ pressed }) => [styles.googleButton, pressed && styles.pressed]}
             >
-              <Text style={styles.primaryLabel}>{pending ? '연동 중' : '연동하기'}</Text>
+              <Image
+                accessibilityIgnoresInvertColors
+                source={require('../../assets/google-g.png')}
+                style={styles.brandLogo}
+              />
+              <GooglePhrase suffix="로 로그인" />
             </Pressable>
           </View>
         </KeyboardAvoidingView>
       </SafeAreaView>
+
+      {signupOpen ? (
+        <View style={styles.modalBackdrop}>
+          <View style={styles.modalCard}>
+            <View style={styles.modalHeader}>
+              <Text style={styles.modalTitle}>회원가입</Text>
+              <CloseButton accessibilityLabel="회원가입 닫기" onPress={resetSignup} />
+            </View>
+
+            {signupStep === 'choices' ? (
+              <View style={styles.choiceList}>
+                <Pressable
+                  accessibilityLabel="Email로 가입하기"
+                  accessibilityRole="button"
+                  onPress={() => {
+                    setError(null);
+                    setSignupStep('email');
+                  }}
+                  style={({ pressed }) => [styles.choiceButton, pressed && styles.pressed]}
+                >
+                  <Image
+                    accessibilityIgnoresInvertColors
+                    source={require('../../assets/email-mark.png')}
+                    style={styles.brandLogo}
+                  />
+                  <Text style={styles.googleRest}>Email로 가입하기</Text>
+                </Pressable>
+                <Pressable
+                  accessibilityLabel="Google로 가입하기"
+                  accessibilityRole="button"
+                  onPress={handleGoogle}
+                  style={({ pressed }) => [styles.choiceButton, pressed && styles.pressed]}
+                >
+                  <Image
+                    accessibilityIgnoresInvertColors
+                    source={require('../../assets/google-g.png')}
+                    style={styles.brandLogo}
+                  />
+                  <GooglePhrase suffix="로 가입하기" />
+                </Pressable>
+              </View>
+            ) : (
+              <View>
+                <Text style={styles.formLabel}>이메일</Text>
+                <TextInput
+                  accessibilityLabel="가입 이메일"
+                  autoCapitalize="none"
+                  autoCorrect={false}
+                  keyboardType="email-address"
+                  onChangeText={(value) => {
+                    setEmail(value);
+                    setError(null);
+                  }}
+                  placeholder="name@example.com"
+                  placeholderTextColor={colors.muted}
+                  style={styles.input}
+                  value={email}
+                />
+                <Text style={styles.formLabel}>비밀번호</Text>
+                <TextInput
+                  accessibilityLabel="가입 비밀번호"
+                  autoCapitalize="none"
+                  onChangeText={(value) => {
+                    setSignupPassword(value);
+                    setError(null);
+                  }}
+                  placeholder="6자 이상"
+                  placeholderTextColor={colors.muted}
+                  secureTextEntry
+                  style={styles.input}
+                  value={signupPassword}
+                />
+                <Text style={styles.formLabel}>비밀번호 확인</Text>
+                <TextInput
+                  accessibilityLabel="비밀번호 확인"
+                  autoCapitalize="none"
+                  onChangeText={(value) => {
+                    setSignupPasswordAgain(value);
+                    setError(null);
+                  }}
+                  placeholder="비밀번호 확인"
+                  placeholderTextColor={colors.muted}
+                  secureTextEntry
+                  style={styles.input}
+                  value={signupPasswordAgain}
+                />
+                {error !== null ? <Text style={styles.error}>{error}</Text> : null}
+                <Pressable
+                  accessibilityRole="button"
+                  disabled={pending}
+                  onPress={() => {
+                    void handleEmailSignup();
+                  }}
+                  style={({ pressed }) => [styles.primaryButton, pressed && styles.pressed]}
+                >
+                  <Text style={styles.primaryLabel}>{pending ? '가입 중' : '가입하기'}</Text>
+                </Pressable>
+                <Pressable
+                  accessibilityRole="button"
+                  onPress={() => {
+                    setError(null);
+                    setSignupStep('choices');
+                  }}
+                  style={styles.backButton}
+                >
+                  <Text style={styles.signupHint}>뒤로</Text>
+                </Pressable>
+              </View>
+            )}
+          </View>
+        </View>
+      ) : null}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  // 사이드 패널과 탭바 위에 올려, 어느 버튼에서 열어도 연동 화면이 보이게 한다.
   overlay: {
     ...StyleSheet.absoluteFill,
     backgroundColor: colors.background,
@@ -160,30 +368,15 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     marginTop: 4,
   },
-  closeButton: {
-    borderColor: colors.border,
-    borderRadius: 10,
-    borderWidth: 1,
-    paddingHorizontal: 12,
-    paddingVertical: 8,
+  top: {
+    flex: 1,
+    justifyContent: 'center',
+    paddingHorizontal: 20,
   },
-  closeLabel: {
-    color: colors.text,
-    fontSize: 14,
-    fontWeight: '700',
-  },
-  body: {
+  form: {
     alignSelf: 'center',
     maxWidth: 440,
-    paddingHorizontal: 20,
-    paddingTop: 24,
     width: '100%',
-  },
-  bodyText: {
-    color: colors.muted,
-    fontSize: 15,
-    lineHeight: 22,
-    marginBottom: 20,
   },
   formLabel: {
     color: colors.text,
@@ -222,5 +415,92 @@ const styles = StyleSheet.create({
   },
   pressed: {
     opacity: 0.82,
+  },
+  rule: {
+    backgroundColor: colors.border,
+    height: 1,
+    marginHorizontal: 20,
+  },
+  bottom: {
+    alignItems: 'center',
+    flex: 1,
+    paddingHorizontal: 20,
+    paddingTop: 28,
+  },
+  googleButton: {
+    alignItems: 'center',
+    alignSelf: 'center',
+    borderColor: colors.border,
+    borderRadius: 12,
+    borderWidth: 1,
+    flexDirection: 'row',
+    gap: 10,
+    justifyContent: 'center',
+    marginTop: 18,
+    maxWidth: 440,
+    paddingVertical: 12,
+    width: '100%',
+  },
+  brandLogo: {
+    height: 20,
+    width: 20,
+  },
+  googleLabel: {
+    fontSize: 16,
+    fontWeight: '700',
+  },
+  googleRest: {
+    color: colors.text,
+    fontSize: 16,
+    fontWeight: '700',
+  },
+  signupHint: {
+    color: colors.muted,
+    fontSize: 13,
+  },
+  modalBackdrop: {
+    ...StyleSheet.absoluteFill,
+    alignItems: 'center',
+    backgroundColor: 'rgba(32, 37, 34, 0.35)',
+    justifyContent: 'center',
+    padding: 20,
+    zIndex: 30,
+  },
+  modalCard: {
+    backgroundColor: colors.surface,
+    borderColor: colors.border,
+    borderRadius: 16,
+    borderWidth: 1,
+    maxWidth: 420,
+    padding: 20,
+    width: '100%',
+  },
+  modalHeader: {
+    alignItems: 'center',
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    marginBottom: 16,
+  },
+  modalTitle: {
+    color: colors.text,
+    fontSize: 20,
+    fontWeight: '700',
+  },
+  choiceList: {
+    gap: 10,
+  },
+  choiceButton: {
+    alignItems: 'center',
+    borderColor: colors.border,
+    borderRadius: 12,
+    borderWidth: 1,
+    flexDirection: 'row',
+    gap: 10,
+    justifyContent: 'center',
+    paddingVertical: 12,
+  },
+  backButton: {
+    alignItems: 'center',
+    marginTop: 14,
   },
 });

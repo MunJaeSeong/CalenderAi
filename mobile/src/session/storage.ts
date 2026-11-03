@@ -1,5 +1,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
+import { repairUtf8Mojibake } from '@/session/authApi';
+
 /** 첫 진입에서 고른 시작 방법을 기기에 남기는 키. */
 const STORAGE_KEY = 'calenderai.entry.session';
 
@@ -33,12 +35,18 @@ function toEntrySession(value: unknown): EntrySession | null {
     return {
       kind: 'email',
       email: record.email,
-      name: typeof record.name === 'string' ? record.name : null,
+      name: typeof record.name === 'string' ? repairedName(record.name) : null,
       password: typeof record.password === 'string' && record.password.length > 0 ? record.password : null,
     };
   }
 
   return null;
+}
+
+/** 빈 문자열은 이름 없음으로 두고, 인코딩이 깨진 한글만 되돌린다. */
+function repairedName(value: string): string | null {
+  const repaired = repairUtf8Mojibake(value).trim();
+  return repaired.length > 0 ? repaired : null;
 }
 
 /** 저장된 시작 방법을 읽는다. 없거나 깨진 값이면 null. */
@@ -50,7 +58,16 @@ export async function loadEntrySession(): Promise<EntrySession | null> {
     }
 
     const parsed: unknown = JSON.parse(raw);
-    return toEntrySession(parsed);
+    const session = toEntrySession(parsed);
+    const savedName =
+      parsed !== null && typeof parsed === 'object' && 'name' in parsed && typeof parsed.name === 'string'
+        ? parsed.name
+        : null;
+    // 이미 깨진 채로 저장된 이름은 고친 값으로 다시 남긴다.
+    if (session?.kind === 'email' && savedName !== null && session.name !== savedName) {
+      await saveEntrySession(session);
+    }
+    return session;
   } catch {
     // 저장소를 못 읽으면 소개 화면을 다시 보여 앱 진입이 막히지 않게 한다.
     return null;

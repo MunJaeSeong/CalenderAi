@@ -10,6 +10,7 @@ import { YearView } from '@/views/YearView';
 
 export default function CalendarScreen() {
   const {
+    categories,
     events,
     selectedDate,
     selectDate,
@@ -37,6 +38,7 @@ export default function CalendarScreen() {
         {mode === 'week' ? (
           <WeekView
             anchor={anchor}
+            categories={categories}
             events={events}
             onSelectDate={selectDate}
             selectedDate={selectedDate}
@@ -46,6 +48,7 @@ export default function CalendarScreen() {
         {mode === 'month' ? (
           <MonthView
             anchor={anchor}
+            categories={categories}
             events={events}
             onSelectDate={selectDate}
             selectedDate={selectedDate}

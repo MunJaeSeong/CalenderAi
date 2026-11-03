@@ -10,6 +10,7 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { CloseButton } from '@/components/CloseButton';
 import {
   loadAccountPrefs,
   loadUsageHistory,
@@ -200,17 +201,10 @@ export function AccountManageTab() {
             <Text style={styles.title}>{pageTitle}</Text>
           </View>
           {page === 'menu' ? (
-            <Pressable
-              accessibilityLabel="계정 관리 닫기"
-              accessibilityRole="button"
-              onPress={closeAccountTab}
-              style={styles.closeButton}
-            >
-              <Text style={styles.closeLabel}>닫기</Text>
-            </Pressable>
+            <CloseButton accessibilityLabel="계정 관리 닫기" onPress={closeAccountTab} />
           ) : (
-            <Pressable accessibilityRole="button" onPress={() => openPage('menu')} style={styles.closeButton}>
-              <Text style={styles.closeLabel}>뒤로</Text>
+            <Pressable accessibilityRole="button" onPress={() => openPage('menu')} style={styles.backButton}>
+              <Text style={styles.backLabel}>뒤로</Text>
             </Pressable>
           )}
         </View>
@@ -231,7 +225,7 @@ export function AccountManageTab() {
                   {
                     key: 'password',
                     title: '비밀번호 변경',
-                    detail: linked?.password ? '설정됨' : '아직 없음',
+                    detail: '계정 비밀번호',
                   },
                   { key: 'history', title: '사용 내역', detail: '계정 활동 기록' },
                   { key: 'about', title: '앱 정보', detail: 'CalenderAI 1.0.0' },
@@ -431,14 +425,14 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     marginTop: 4,
   },
-  closeButton: {
+  backButton: {
     borderColor: colors.border,
     borderRadius: 10,
     borderWidth: 1,
     paddingHorizontal: 12,
     paddingVertical: 8,
   },
-  closeLabel: {
+  backLabel: {
     color: colors.text,
     fontSize: 14,
     fontWeight: '700',

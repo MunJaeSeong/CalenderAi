@@ -180,13 +180,12 @@ export function IntroduceScreen() {
       setError('이메일 형식을 확인해 주세요.');
       return;
     }
-
-    setError(null);
     setPending(true);
     try {
       await linkWithEmail({ email: trimmedEmail, name });
     } catch {
       setError('계정을 저장하지 못했습니다. 다시 시도해 주세요.');
+    } finally {
       setPending(false);
     }
   };
@@ -252,7 +251,6 @@ export function IntroduceScreen() {
                 style={styles.input}
                 value={name}
               />
-
               <Text style={styles.formLabel}>이메일</Text>
               <TextInput
                 accessibilityLabel="이메일"
@@ -270,13 +268,13 @@ export function IntroduceScreen() {
                 style={styles.input}
                 value={email}
               />
-
               {error !== null ? <Text style={styles.error}>{error}</Text> : null}
-
               <Pressable
                 accessibilityRole="button"
                 disabled={pending}
-                onPress={handleLinkEmail}
+                onPress={() => {
+                  void handleLinkEmail();
+                }}
                 style={({ pressed }) => [styles.primaryButton, pressed && styles.pressed]}
               >
                 <Text style={styles.primaryLabel}>{pending ? '연동 중' : '연동하고 시작'}</Text>
@@ -311,7 +309,7 @@ export function IntroduceScreen() {
                 onPress={() => setAuthMode('email')}
                 style={({ pressed }) => [styles.primaryButton, pressed && styles.pressed]}
               >
-                <Text style={styles.primaryLabel}>이메일로 계정 연동</Text>
+                <Text style={styles.primaryLabel}>이메일로 시작</Text>
               </Pressable>
             </View>
           ) : null}

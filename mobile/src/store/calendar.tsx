@@ -1,7 +1,9 @@
-import { createContext, useCallback, useContext, useMemo, useState, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 
+import { requestCalendar } from '@/session/authApi';
+import { useSession } from '@/session/SessionProvider';
 import { shiftAnchor, startOfDay } from '@/lib/date';
-import { mockCategories, mockEvents } from '@/mocks/events';
+import { colors } from '@/theme';
 import type { CalendarEvent, EventCategory, ViewMode } from '@/types';
 
 type CalendarContextValue = {
@@ -39,10 +41,13 @@ const CalendarContext = createContext<CalendarContextValue | null>(null);
 /** 카테고리가 없는 일정을 필터에서 다루기 위한 가상 id. */
 export const UNCATEGORIZED_ID = 'uncategorized';
 
-const ALL_FILTER_IDS = [...mockCategories.map((category) => category.id), UNCATEGORIZED_ID];
-
 export function CalendarProvider({ children }: { children: ReactNode }) {
-  const [enabledCategoryIds, setEnabledCategoryIds] = useState<string[]>(ALL_FILTER_IDS);
+  const { session, prepareAccountSession } = useSession();
+  const accountUserId = session?.kind === 'email' ? session.userId : null;
+  // 일정과 카테고리는 로그인한 계정의 데이터베이스에서만 불러온다.
+  const [categories, setCategories] = useState<EventCategory[]>([]);
+  const [allEvents, setAllEvents] = useState<CalendarEvent[]>([]);
+  const [enabledCategoryIds, setEnabledCategoryIds] = useState<string[]>([UNCATEGORIZED_ID]);
   const [selectedDate, setSelectedDate] = useState<Date>(() => startOfDay(new Date()));
   const [mode, setMode] = useState<ViewMode>('month');
   const [anchor, setAnchor] = useState<Date>(() => startOfDay(new Date()));
@@ -68,9 +73,9 @@ export function CalendarProvider({ children }: { children: ReactNode }) {
     const enabled = new Set(enabledCategoryIds);
 
     return {
-      categories: mockCategories,
-      allEvents: mockEvents,
-      events: mockEvents.filter((event) => enabled.has(event.category_id ?? UNCATEGORIZED_ID)),
+      categories,
+      allEvents,
+      events: allEvents.filter((event) => enabled.has(event.category_id ?? UNCATEGORIZED_ID)),
       enabledCategoryIds,
       toggleCategory: (categoryId) =>
         setEnabledCategoryIds((current) =>
@@ -78,7 +83,8 @@ export function CalendarProvider({ children }: { children: ReactNode }) {
             ? current.filter((id) => id !== categoryId)
             : [...current, categoryId]
         ),
-      setAllCategories: (isEnabled) => setEnabledCategoryIds(isEnabled ? ALL_FILTER_IDS : []),
+      setAllCategories: (isEnabled) =>
+        setEnabledCategoryIds(isEnabled ? [...categories.map((category) => category.id), UNCATEGORIZED_ID] : []),
 
       selectedDate,
       setSelectedDate,
@@ -96,7 +102,7 @@ export function CalendarProvider({ children }: { children: ReactNode }) {
       closePanel: () => setIsPanelOpen(false),
       togglePanel: () => setIsPanelOpen((current) => !current),
     };
-  }, [enabledCategoryIds, selectedDate, mode, anchor, shift, goToToday, selectDate, isPanelOpen]);
+  }, [categories, allEvents, enabledCategoryIds, selectedDate, mode, anchor, shift, goToToday, selectDate, isPanelOpen]);
 
   return <CalendarContext.Provider value={value}>{children}</CalendarContext.Provider>;
 }

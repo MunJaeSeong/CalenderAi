@@ -1,10 +1,10 @@
 import { useRef } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
+import { categoryColorOf } from '@/lib/category';
 import { eventsOnDay, getWeekDays, isSameDay, startOfDay, WEEKDAY_LABELS } from '@/lib/date';
-import { categoryColorOf } from '@/mocks/events';
 import { colors } from '@/theme';
-import type { CalendarEvent } from '@/types';
+import type { CalendarEvent, EventCategory } from '@/types';
 
 const HOUR_HEIGHT = 52;
 const GUTTER_WIDTH = 44;
@@ -12,12 +12,13 @@ const HOURS = Array.from({ length: 24 }, (_, i) => i);
 
 type Props = {
   anchor: Date;
+  categories: EventCategory[];
   events: CalendarEvent[];
   selectedDate: Date;
   onSelectDate: (date: Date) => void;
 };
 
-export function WeekView({ anchor, events, selectedDate, onSelectDate }: Props) {
+export function WeekView({ anchor, categories, events, selectedDate, onSelectDate }: Props) {
   const days = getWeekDays(anchor);
   const today = new Date();
   const scrollRef = useRef<ScrollView>(null);
@@ -76,7 +77,7 @@ export function WeekView({ anchor, events, selectedDate, onSelectDate }: Props) 
             {days.map((day) => (
               <View key={day.toISOString()} style={styles.column}>
                 {eventsOnDay(events, day).map((event) => (
-                  <EventBlock key={event.id} day={day} event={event} />
+                  <EventBlock key={event.id} categories={categories} day={day} event={event} />
                 ))}
               </View>
             ))}
@@ -88,7 +89,15 @@ export function WeekView({ anchor, events, selectedDate, onSelectDate }: Props) 
 }
 
 /** 자정을 넘기는 일정은 해당 날짜 안으로 잘라서 그린다. */
-function EventBlock({ day, event }: { day: Date; event: CalendarEvent }) {
+function EventBlock({
+  categories,
+  day,
+  event,
+}: {
+  categories: EventCategory[];
+  day: Date;
+  event: CalendarEvent;
+}) {
   const dayStart = startOfDay(day).getTime();
   const dayEnd = dayStart + 24 * 60 * 60 * 1000;
   const start = Math.max(new Date(event.start_time).getTime(), dayStart);
@@ -101,7 +110,7 @@ function EventBlock({ day, event }: { day: Date; event: CalendarEvent }) {
     <View
       style={[
         styles.eventBlock,
-        { backgroundColor: categoryColorOf(event.category_id), height, top },
+        { backgroundColor: categoryColorOf(categories, event.category_id), height, top },
       ]}
     >
       <Text numberOfLines={2} style={styles.eventTitle}>

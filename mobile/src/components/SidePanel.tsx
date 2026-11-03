@@ -10,12 +10,12 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { CloseButton } from '@/components/CloseButton';
 import { eventsInRange, eventsOnDay, formatTime, getRange, WEEKDAY_LABELS } from '@/lib/date';
-import { categoryColorOf } from '@/mocks/events';
+import { categoryColorOf } from '@/lib/category';
 import { useSession } from '@/session/SessionProvider';
 import { UNCATEGORIZED_ID, useCalendar } from '@/store/calendar';
 import { colors } from '@/theme';
-import type { CalendarEvent } from '@/types';
 
 const MAX_WIDTH = 300;
 const DURATION = 220;
@@ -44,7 +44,7 @@ export function SidePanel() {
     selectDate,
   } = useCalendar();
   const { session, openLinkTab, openAccountTab, signOutToGuest } = useSession();
-  // 이메일 연동 전까지만 로그인 버튼을 보여주고, 그 버튼도 연동 화면으로 연결한다.
+  // 게스트일 때만 로그인 버튼을 보여주고, 그 버튼은 로그인 창을 연다.
   const isGuest = session?.kind !== 'email';
   const settingItems: SettingItem[] = [
     // 계정이 연동되기 전에는 알림과 테마를 열 수 없다.
@@ -159,14 +159,7 @@ export function SidePanel() {
         <View style={styles.topBlock}>
           <View style={styles.titleRow}>
             <Text style={styles.brand}>CALENDER AI</Text>
-            <Pressable
-              accessibilityLabel="닫기"
-              accessibilityRole="button"
-              onPress={closePanel}
-              style={styles.closeButton}
-            >
-              <Text style={styles.closeIcon}>✕</Text>
-            </Pressable>
+            <CloseButton accessibilityLabel="닫기" onPress={closePanel} />
           </View>
         </View>
 
@@ -202,8 +195,9 @@ export function SidePanel() {
               todayEvents.map((event) => (
                 <EventRow
                   key={event.id}
-                  event={event}
+                  color={categoryColorOf(categories, event.category_id)}
                   timeLabel={formatTime(event.start_time)}
+                  title={event.title}
                   onPress={() => {
                     selectDate(today);
                     closePanel();
@@ -223,8 +217,9 @@ export function SidePanel() {
                 return (
                   <EventRow
                     key={event.id}
-                    event={event}
+                    color={categoryColorOf(categories, event.category_id)}
                     timeLabel={`${day.getMonth() + 1}/${day.getDate()}`}
+                    title={event.title}
                     onPress={() => {
                       selectDate(day);
                       closePanel();
@@ -335,20 +330,22 @@ function Section({ title, children }: { title: string; children: React.ReactNode
 }
 
 function EventRow({
-  event,
+  color,
   timeLabel,
+  title,
   onPress,
 }: {
-  event: CalendarEvent;
+  color: string;
   timeLabel: string;
+  title: string;
   onPress: () => void;
 }) {
   return (
     <Pressable accessibilityRole="button" onPress={onPress} style={styles.eventRow}>
-      <View style={[styles.eventBar, { backgroundColor: categoryColorOf(event.category_id) }]} />
+      <View style={[styles.eventBar, { backgroundColor: color }]} />
       <Text style={styles.eventTime}>{timeLabel}</Text>
       <Text numberOfLines={1} style={styles.eventTitle}>
-        {event.title}
+        {title}
       </Text>
     </Pressable>
   );
@@ -388,20 +385,6 @@ const styles = StyleSheet.create({
     fontSize: 12,
     fontWeight: '700',
     letterSpacing: 2,
-  },
-  closeButton: {
-    alignItems: 'center',
-    borderColor: colors.border,
-    borderRadius: 8,
-    borderWidth: 1,
-    height: 28,
-    justifyContent: 'center',
-    width: 28,
-  },
-  closeIcon: {
-    color: colors.text,
-    fontSize: 13,
-    fontWeight: '700',
   },
   scroll: {
     flex: 1,

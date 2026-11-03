@@ -1,5 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 
+import { requestEmailSignup, requestLogin, takeGoogleRedirectProfile } from '@/session/authApi';
 import { recordUsage } from '@/session/accountStore';
 import { loadEntrySession, saveEntrySession, type EntrySession } from '@/session/storage';
 
@@ -15,6 +16,10 @@ type SessionContextValue = {
   enterAsGuest: () => Promise<void>;
   /** 이메일로 계정을 연동한 뒤 캘린더를 연다. */
   linkWithEmail: (input: { email: string; name: string }) => Promise<void>;
+  /** 아이디와 비밀번호로 기존 계정에 로그인한다. */
+  signInWithId: (input: { id: string; password: string }) => Promise<void>;
+  /** 이메일과 비밀번호로 새 계정을 만들고 로그인한다. */
+  signUpWithEmail: (input: { email: string; password: string }) => Promise<void>;
   /** 로그인된 계정의 이름이나 비밀번호를 바꾼다. */
   updateLinkedAccount: (patch: { name?: string; password?: string | null }) => Promise<void>;
   /** 로그아웃하면 소개로 돌아가지 않고 게스트 상태로 남긴다. */
@@ -40,12 +45,30 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   // 로그인된 계정 관리만 설정 창을 연다.
   const [isAccountTabOpen, setIsAccountTabOpen] = useState(false);
 
+  /** 세션을 저장하고 바로 캘린더 트리로 넘어간다. */
+  const commit = useCallback(async (next: EntrySession) => {
+    await saveEntrySession(next);
+    setSession(next);
+    setStatus('ready');
+  }, []);
+
   // 앱이 켜질 때 한 번만 읽어, 이미 고른 사용자는 소개를 보지 않게 한다.
   useEffect(() => {
     let cancelled = false;
 
     loadEntrySession().then((saved) => {
       if (cancelled) {
+        return;
+      }
+
+      const googleProfile = takeGoogleRedirectProfile();
+      if (googleProfile !== null) {
+        void commit({
+          kind: 'email',
+          email: googleProfile.email,
+          name: googleProfile.name,
+          password: null,
+        }).then(() => recordUsage('구글 로그인').catch(() => undefined));
         return;
       }
 
@@ -56,14 +79,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     return () => {
       cancelled = true;
     };
-  }, []);
-
-  /** 세션을 저장하고 바로 캘린더 트리로 넘어간다. */
-  const commit = useCallback(async (next: EntrySession) => {
-    await saveEntrySession(next);
-    setSession(next);
-    setStatus('ready');
-  }, []);
+  }, [commit]);
 
   const enterAsGuest = useCallback(async () => {
     await commit({ kind: 'guest' });
@@ -87,6 +103,34 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       });
       // 기록에 실패해도 연동 자체는 끝난 상태이므로 앱 진입을 되돌리지 않는다.
       await recordUsage('이메일 계정 연동').catch(() => undefined);
+    },
+    [commit]
+  );
+
+  const signInWithId = useCallback(
+    async (input: { id: string; password: string }) => {
+      const profile = await requestLogin(input.id, input.password);
+      await commit({
+        kind: 'email',
+        email: profile.email,
+        name: profile.name,
+        password: null,
+      });
+      await recordUsage('로그인').catch(() => undefined);
+    },
+    [commit]
+  );
+
+  const signUpWithEmail = useCallback(
+    async (input: { email: string; password: string }) => {
+      const profile = await requestEmailSignup(input.email, input.password);
+      await commit({
+        kind: 'email',
+        email: profile.email,
+        name: profile.name,
+        password: null,
+      });
+      await recordUsage('이메일 가입').catch(() => undefined);
     },
     [commit]
   );
@@ -126,6 +170,8 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       session,
       enterAsGuest,
       linkWithEmail,
+      signInWithId,
+      signUpWithEmail,
       updateLinkedAccount,
       signOutToGuest,
       isLinkTabOpen,
@@ -140,6 +186,8 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       session,
       enterAsGuest,
       linkWithEmail,
+      signInWithId,
+      signUpWithEmail,
       updateLinkedAccount,
       signOutToGuest,
       isLinkTabOpen,

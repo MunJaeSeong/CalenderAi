@@ -1,20 +1,21 @@
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
+import { categoryColorOf } from '@/lib/category';
 import { eventsOnDay, getMonthGrid, isSameDay, WEEKDAY_LABELS } from '@/lib/date';
-import { categoryColorOf } from '@/mocks/events';
 import { colors } from '@/theme';
-import type { CalendarEvent } from '@/types';
+import type { CalendarEvent, EventCategory } from '@/types';
 
 const MAX_DOTS = 3;
 
 type Props = {
   anchor: Date;
+  categories: EventCategory[];
   events: CalendarEvent[];
   selectedDate: Date;
   onSelectDate: (date: Date) => void;
 };
 
-export function MonthView({ anchor, events, selectedDate, onSelectDate }: Props) {
+export function MonthView({ anchor, categories, events, selectedDate, onSelectDate }: Props) {
   const days = getMonthGrid(anchor);
   const today = new Date();
 
@@ -57,7 +58,7 @@ export function MonthView({ anchor, events, selectedDate, onSelectDate }: Props)
                 {dayEvents.slice(0, MAX_DOTS).map((event) => (
                   <View
                     key={event.id}
-                    style={[styles.dot, { backgroundColor: categoryColorOf(event.category_id) }]}
+                    style={[styles.dot, { backgroundColor: categoryColorOf(categories, event.category_id) }]}
                   />
                 ))}
               </View>
@@ -69,12 +70,24 @@ export function MonthView({ anchor, events, selectedDate, onSelectDate }: Props)
         })}
       </View>
 
-      <SelectedDayList date={selectedDate} events={eventsOnDay(events, selectedDate)} />
+      <SelectedDayList
+        categories={categories}
+        date={selectedDate}
+        events={eventsOnDay(events, selectedDate)}
+      />
     </ScrollView>
   );
 }
 
-function SelectedDayList({ date, events }: { date: Date; events: CalendarEvent[] }) {
+function SelectedDayList({
+  categories,
+  date,
+  events,
+}: {
+  categories: EventCategory[];
+  date: Date;
+  events: CalendarEvent[];
+}) {
   return (
     <View style={styles.listSection}>
       <Text style={styles.listTitle}>
@@ -86,7 +99,7 @@ function SelectedDayList({ date, events }: { date: Date; events: CalendarEvent[]
         events.map((event) => (
           <View key={event.id} style={styles.listItem}>
             <View
-              style={[styles.listBar, { backgroundColor: categoryColorOf(event.category_id) }]}
+              style={[styles.listBar, { backgroundColor: categoryColorOf(categories, event.category_id) }]}
             />
             <Text style={styles.listItemTitle} numberOfLines={1}>
               {event.title}

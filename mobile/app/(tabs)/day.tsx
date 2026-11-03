@@ -3,12 +3,12 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { addDays, eventsOnDay, formatTime, isSameDay, startOfDay, WEEKDAY_LABELS } from '@/lib/date';
 import { MenuButton } from '@/components/MenuButton';
-import { categoryColorOf, categoryNameOf } from '@/mocks/events';
+import { categoryColorOf, categoryNameOf } from '@/lib/category';
 import { useCalendar } from '@/store/calendar';
 import { colors } from '@/theme';
 
 export default function DayScreen() {
-  const { events, selectedDate, setSelectedDate, openPanel } = useCalendar();
+  const { categories, events, selectedDate, setSelectedDate, openPanel } = useCalendar();
   const dayEvents = eventsOnDay(events, selectedDate);
   const today = startOfDay(new Date());
 
@@ -63,14 +63,14 @@ export default function DayScreen() {
         ) : (
           dayEvents.map((event) => (
             <View key={event.id} style={styles.card}>
-              <View style={[styles.bar, { backgroundColor: categoryColorOf(event.category_id) }]} />
+              <View style={[styles.bar, { backgroundColor: categoryColorOf(categories, event.category_id) }]} />
               <View style={styles.cardBody}>
                 <Text style={styles.cardTime}>
                   {formatTime(event.start_time)} – {formatTime(event.end_time)}
                 </Text>
                 <Text style={styles.cardTitle}>{event.title}</Text>
                 <View style={styles.metaRow}>
-                  <Text style={styles.metaCategory}>{categoryNameOf(event.category_id)}</Text>
+                  <Text style={styles.metaCategory}>{categoryNameOf(categories, event.category_id)}</Text>
                   {event.location ? (
                     <Text style={styles.metaLocation}>· {event.location}</Text>
                   ) : null}
