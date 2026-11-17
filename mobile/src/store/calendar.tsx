@@ -1,8 +1,8 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 
-import { requestCalendar } from '@/session/authApi';
-import { useSession } from '@/session/SessionProvider';
+import type { CalendarGateway } from '@/ai/calendarState';
 import { shiftAnchor, startOfDay } from '@/lib/date';
+import { loadLocalCalendar, saveLocalCalendar } from '@/store/localCalendar';
 import { colors } from '@/theme';
 import type { CalendarEvent, EventCategory, ViewMode } from '@/types';
 
@@ -34,6 +34,11 @@ type CalendarContextValue = {
   openPanel: () => void;
   closePanel: () => void;
   togglePanel: () => void;
+
+  /** 기기에 저장된 일정을 읽기 전에는 도우미가 빈 저장소를 덮어쓰지 않게 막는다. */
+  isCalendarReady: boolean;
+  /** 일정 도우미가 서버 없이 이 기기의 일정을 읽고 바꾸게 하는 입구. */
+  calendarGateway: CalendarGateway;
 };
 
 const CalendarContext = createContext<CalendarContextValue | null>(null);
@@ -42,9 +47,6 @@ const CalendarContext = createContext<CalendarContextValue | null>(null);
 export const UNCATEGORIZED_ID = 'uncategorized';
 
 export function CalendarProvider({ children }: { children: ReactNode }) {
-  const { session, prepareAccountSession } = useSession();
-  const accountUserId = session?.kind === 'email' ? session.userId : null;
-  // 일정과 카테고리는 로그인한 계정의 데이터베이스에서만 불러온다.
   const [categories, setCategories] = useState<EventCategory[]>([]);
   const [allEvents, setAllEvents] = useState<CalendarEvent[]>([]);
   const [enabledCategoryIds, setEnabledCategoryIds] = useState<string[]>([UNCATEGORIZED_ID]);
@@ -52,6 +54,65 @@ export function CalendarProvider({ children }: { children: ReactNode }) {
   const [mode, setMode] = useState<ViewMode>('month');
   const [anchor, setAnchor] = useState<Date>(() => startOfDay(new Date()));
   const [isPanelOpen, setIsPanelOpen] = useState(false);
+  const [isCalendarReady, setIsCalendarReady] = useState(false);
+  const eventsRef = useRef<CalendarEvent[]>([]);
+  const categoriesRef = useRef<EventCategory[]>([]);
+
+  const calendarGateway = useMemo<CalendarGateway>(
+    () => ({
+      read: () => ({
+        events: eventsRef.current,
+        categories: categoriesRef.current,
+      }),
+      write: (next) => {
+        const events = next.events.slice();
+        const categories = next.categories.slice();
+        eventsRef.current = events;
+        categoriesRef.current = categories;
+        setAllEvents(events);
+        setCategories(categories);
+        setEnabledCategoryIds((current) => {
+          const valid = new Set([...categories.map((category) => category.id), UNCATEGORIZED_ID]);
+          const kept = current.filter((id) => valid.has(id));
+          const added = categories.map((category) => category.id).filter((id) => !kept.includes(id));
+          return [...kept, ...added];
+        });
+      },
+      reveal: (categoryId) => {
+        const id = categoryId ?? UNCATEGORIZED_ID;
+        setEnabledCategoryIds((current) => (current.includes(id) ? current : [...current, id]));
+      },
+    }),
+    [],
+  );
+
+  // 서버 왕복 없이 이 기기에 남아 있는 일정을 먼저 복원한다.
+  useEffect(() => {
+    let cancelled = false;
+
+    loadLocalCalendar().then((stored) => {
+      if (cancelled) {
+        return;
+      }
+      eventsRef.current = stored.events;
+      categoriesRef.current = stored.categories;
+      setAllEvents(stored.events);
+      setCategories(stored.categories);
+      setEnabledCategoryIds([...stored.categories.map((category) => category.id), UNCATEGORIZED_ID]);
+      setIsCalendarReady(true);
+    });
+
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!isCalendarReady) {
+      return;
+    }
+    void saveLocalCalendar({ events: allEvents, categories });
+  }, [isCalendarReady, allEvents, categories]);
 
   const shift = useCallback(
     (direction: 1 | -1) => setAnchor((current) => shiftAnchor(mode, current, direction)),
@@ -101,8 +162,24 @@ export function CalendarProvider({ children }: { children: ReactNode }) {
       openPanel: () => setIsPanelOpen(true),
       closePanel: () => setIsPanelOpen(false),
       togglePanel: () => setIsPanelOpen((current) => !current),
+
+      isCalendarReady,
+      calendarGateway,
     };
-  }, [categories, allEvents, enabledCategoryIds, selectedDate, mode, anchor, shift, goToToday, selectDate, isPanelOpen]);
+  }, [
+    categories,
+    allEvents,
+    enabledCategoryIds,
+    selectedDate,
+    mode,
+    anchor,
+    shift,
+    goToToday,
+    selectDate,
+    isPanelOpen,
+    isCalendarReady,
+    calendarGateway,
+  ]);
 
   return <CalendarContext.Provider value={value}>{children}</CalendarContext.Provider>;
 }

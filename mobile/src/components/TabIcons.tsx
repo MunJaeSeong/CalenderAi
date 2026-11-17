@@ -32,6 +32,15 @@ export function DayIcon({ color }: IconProps) {
   );
 }
 
+export function AssistantIcon({ color }: IconProps) {
+  return (
+    <View style={[styles.assistantBubble, { borderColor: color }]}>
+      <View style={[styles.assistantDot, { backgroundColor: color }]} />
+      <View style={[styles.assistantDot, { backgroundColor: color }]} />
+    </View>
+  );
+}
+
 export function CategoryIcon({ color }: IconProps) {
   return (
     <View style={styles.categoryFrame}>
@@ -98,5 +107,21 @@ const styles = StyleSheet.create({
     borderRadius: 1,
     flex: 1,
     height: 2,
+  },
+  assistantBubble: {
+    alignItems: 'center',
+    borderRadius: 8,
+    borderBottomLeftRadius: 2,
+    borderWidth: 1.5,
+    flexDirection: 'row',
+    gap: 2,
+    height: 16,
+    justifyContent: 'center',
+    width: 20,
+  },
+  assistantDot: {
+    borderRadius: 1,
+    height: 2,
+    width: 2,
   },
 });

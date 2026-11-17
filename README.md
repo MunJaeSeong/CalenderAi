@@ -14,7 +14,7 @@
 | **음성 → 텍스트** | GPT-4o Transcribe / GPT-Transcribe | 음성 인식 |
 | **텍스트 → 음성** | GPT-4o Mini TTS | AI 응답 음성 출력(선택) |
 | **Embedding** | OpenAI Embeddings | RAG용 벡터 생성 |
-| **AI Agent** | OpenAI Responses API + Tool Calling | 일정 CRUD 및 검색 실행 |
+| **AI Agent** | LangChain.js (기기 로컬) + OpenAI Tool Calling | 앱 안에서 자연어 일정 CRUD. FastAPI를 거치지 않음 |
 | **RAG** | pgvector + PostgreSQL | 일정/사용자 정보 검색 |
 | **인증** | Supabase Auth | 로그인/회원가입 |
 | **파일 저장** | Supabase Storage | 프로필 이미지, 음성 파일 등 |
@@ -44,5 +44,8 @@ API 문서는 `http://127.0.0.1:8000/docs`에서 확인할 수 있습니다.
 ```powershell
 cd mobile
 npm install
+copy .env.example .env
 npm start
 ```
+
+`mobile/.env`의 `EXPO_PUBLIC_OPENAI_API_KEY`는 일정 도우미가 기기에서 OpenAI를 직접 부를 때 씁니다. 키를 넣은 뒤 개발 서버를 다시 시작하세요. 도우미 탭에서 일정 조회, 추가, 수정, 삭제만 처리하고, 그 외 질문은 거절합니다.

@@ -1,6 +1,6 @@
 import { Tabs } from 'expo-router';
 
-import { CalendarIcon, CategoryIcon, DayIcon } from '@/components/TabIcons';
+import { AssistantIcon, CalendarIcon, CategoryIcon, DayIcon } from '@/components/TabIcons';
 import { colors } from '@/theme';
 
 export default function TabsLayout() {
@@ -36,6 +36,13 @@ export default function TabsLayout() {
         options={{
           title: '카테고리',
           tabBarIcon: ({ color }) => <CategoryIcon color={color} />,
+        }}
+      />
+      <Tabs.Screen
+        name="assistant"
+        options={{
+          title: '도우미',
+          tabBarIcon: ({ color }) => <AssistantIcon color={color} />,
         }}
       />
     </Tabs>
